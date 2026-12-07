@@ -1,5 +1,5 @@
-var webPasses = require('../lib/http-proxy/passes/web-incoming'),
-    httpProxy = require('../lib/http-proxy'),
+var webPasses = require('../dist/passes/web-incoming'),
+    httpProxy = require('..'),
     expect    = require('expect.js'),
     concat    = require('concat-stream'),
     async     = require('async'),
@@ -26,7 +26,7 @@ describe('lib/http-proxy/passes/web.js', function() {
       expect(stubRequest.headers['content-length']).to.eql('0');
     });
 
-    it('should remove `transfer-encoding` from empty DELETE requests', function() {
+    it('should preserve chunked framing on DELETE requests', function() {
       var stubRequest = {
         method: 'DELETE',
         headers: {
@@ -34,8 +34,8 @@ describe('lib/http-proxy/passes/web.js', function() {
         }
       };
       webPasses.deleteLength(stubRequest, {}, {});
-      expect(stubRequest.headers['content-length']).to.eql('0');
-      expect(stubRequest.headers).to.not.have.key('transfer-encoding');
+      expect(stubRequest.headers['transfer-encoding']).to.eql('chunked');
+      expect(stubRequest.headers).to.not.have.key('content-length');
     });
   });
 
@@ -56,17 +56,17 @@ describe('lib/http-proxy/passes/web.js', function() {
     var stubRequest = {
       connection: {
         remoteAddress: '192.168.1.2',
-        remotePort: '8080'
+        remotePort: '28080'
       },
       headers: {
-        host: '192.168.1.2:8080'
+        host: '192.168.1.2:28080'
       }
     }
 
     it('set the correct x-forwarded-* headers', function () {
       webPasses.XHeaders(stubRequest, {}, { xfwd: true });
       expect(stubRequest.headers['x-forwarded-for']).to.be('192.168.1.2');
-      expect(stubRequest.headers['x-forwarded-port']).to.be('8080');
+      expect(stubRequest.headers['x-forwarded-port']).to.be('28080');
       expect(stubRequest.headers['x-forwarded-proto']).to.be('http');
     });
   });
@@ -75,7 +75,7 @@ describe('lib/http-proxy/passes/web.js', function() {
 describe('#createProxyServer.web() using own http server', function () {
   it('should proxy the request using the web proxy handler', function (done) {
     var proxy = httpProxy.createProxyServer({
-      target: 'http://127.0.0.1:8080'
+      target: 'http://127.0.0.1:28080'
     });
 
     function requestHandler(req, res) {
@@ -88,19 +88,19 @@ describe('#createProxyServer.web() using own http server', function () {
       source.close();
       proxyServer.close();
       expect(req.method).to.eql('GET');
-      expect(req.headers.host.split(':')[1]).to.eql('8081');
+      expect(req.headers.host.split(':')[1]).to.eql('28081');
       done();
     });
 
-    proxyServer.listen('8081');
-    source.listen('8080');
+    proxyServer.listen('28081');
+    source.listen('28080');
 
-    http.request('http://127.0.0.1:8081', function() {}).end();
+    http.request('http://127.0.0.1:28081', function() {}).end();
   });
 
   it('should detect a proxyReq event and modify headers', function (done) {
     var proxy = httpProxy.createProxyServer({
-      target: 'http://127.0.0.1:8080',
+      target: 'http://127.0.0.1:28080',
     });
 
     proxy.on('proxyReq', function(proxyReq, req, res, options) {
@@ -120,15 +120,15 @@ describe('#createProxyServer.web() using own http server', function () {
       done();
     });
 
-    proxyServer.listen('8081');
-    source.listen('8080');
+    proxyServer.listen('28081');
+    source.listen('28080');
 
-    http.request('http://127.0.0.1:8081', function() {}).end();
+    http.request('http://127.0.0.1:28081', function() {}).end();
   });
 
   it('should skip proxyReq event when handling a request with header "expect: 100-continue" [https://www.npmjs.com/advisories/1486]', function (done) {
     var proxy = httpProxy.createProxyServer({
-      target: 'http://127.0.0.1:8080',
+      target: 'http://127.0.0.1:28080',
     });
 
     proxy.on('proxyReq', function(proxyReq, req, res, options) {
@@ -148,14 +148,14 @@ describe('#createProxyServer.web() using own http server', function () {
       done();
     });
 
-    proxyServer.listen('8081');
-    source.listen('8080');
+    proxyServer.listen('28081');
+    source.listen('28080');
 
     const postData = ''.padStart(1025, 'x');
 
     const postOptions = {
       hostname: '127.0.0.1',
-      port: 8081,
+      port: 28081,
       path: '/',
       method: 'POST',
       headers: {
@@ -172,7 +172,7 @@ describe('#createProxyServer.web() using own http server', function () {
 
   it('should proxy the request and handle error via callback', function(done) {
     var proxy = httpProxy.createProxyServer({
-      target: 'http://127.0.0.1:8080'
+      target: 'http://127.0.0.1:28080'
     });
 
     var proxyServer = http.createServer(requestHandler);
@@ -186,18 +186,18 @@ describe('#createProxyServer.web() using own http server', function () {
       });
     }
 
-    proxyServer.listen('8082');
+    proxyServer.listen('28082');
 
     http.request({
       hostname: '127.0.0.1',
-      port: '8082',
+      port: '28082',
       method: 'GET',
     }, function() {}).end();
   });
 
   it('should proxy the request and handle error via event listener', function(done) {
     var proxy = httpProxy.createProxyServer({
-      target: 'http://127.0.0.1:8080'
+      target: 'http://127.0.0.1:28080'
     });
 
     var proxyServer = http.createServer(requestHandler);
@@ -215,18 +215,18 @@ describe('#createProxyServer.web() using own http server', function () {
       proxy.web(req, res);
     }
 
-    proxyServer.listen('8083');
+    proxyServer.listen('28083');
 
     http.request({
       hostname: '127.0.0.1',
-      port: '8083',
+      port: '28083',
       method: 'GET',
     }, function() {}).end();
   });
 
   it('should forward the request and handle error via event listener', function(done) {
     var proxy = httpProxy.createProxyServer({
-      forward: 'http://127.0.0.1:8080'
+      forward: 'http://127.0.0.1:28080'
     });
 
     var proxyServer = http.createServer(requestHandler);
@@ -244,11 +244,11 @@ describe('#createProxyServer.web() using own http server', function () {
       proxy.web(req, res);
     }
 
-    proxyServer.listen('8083');
+    proxyServer.listen('28083');
 
     http.request({
       hostname: '127.0.0.1',
-      port: '8083',
+      port: '28083',
       method: 'GET',
     }, function() {}).end();
   });
@@ -278,11 +278,11 @@ describe('#createProxyServer.web() using own http server', function () {
       proxy.web(req, res);
     }
 
-    proxyServer.listen('8084');
+    proxyServer.listen('28084');
 
     http.request({
       hostname: '127.0.0.1',
-      port: '8084',
+      port: '28084',
       method: 'GET',
     }, function() {}).end();
   });
@@ -317,11 +317,11 @@ describe('#createProxyServer.web() using own http server', function () {
       proxy.web(req, res);
     }
 
-    proxyServer.listen('8085');
+    proxyServer.listen('28085');
 
     var req = http.request({
       hostname: '127.0.0.1',
-      port: '8085',
+      port: '28085',
       method: 'GET',
     }, function() {});
 
@@ -336,7 +336,7 @@ describe('#createProxyServer.web() using own http server', function () {
 
   it('should proxy the request and provide a proxyRes event with the request and response parameters', function(done) {
     var proxy = httpProxy.createProxyServer({
-      target: 'http://127.0.0.1:8080'
+      target: 'http://127.0.0.1:28080'
     });
 
     function requestHandler(req, res) {
@@ -357,14 +357,14 @@ describe('#createProxyServer.web() using own http server', function () {
       res.end('Response');
     });
 
-    proxyServer.listen('8086');
-    source.listen('8080');
-    http.request('http://127.0.0.1:8086', function() {}).end();
+    proxyServer.listen('28086');
+    source.listen('28080');
+    http.request('http://127.0.0.1:28086', function() {}).end();
   });
 
   it('should proxy the request and provide and respond to manual user response when using modifyResponse', function(done) {
     var proxy = httpProxy.createProxyServer({
-      target: 'http://127.0.0.1:8080',
+      target: 'http://127.0.0.1:28080',
       selfHandleResponse: true
     });
 
@@ -386,10 +386,10 @@ describe('#createProxyServer.web() using own http server', function () {
     });
 
     async.parallel([
-      next => proxyServer.listen(8086, next),
-      next => source.listen(8080, next)
+      next => proxyServer.listen(28086, next),
+      next => source.listen(28080, next)
     ], function (err) {
-      http.get('http://127.0.0.1:8086', function(res) {
+      http.get('http://127.0.0.1:28086', function(res) {
         res.pipe(concat(function(body) {
           expect(body.toString('utf8')).eql('my-custom-response');
           source.close();
@@ -402,7 +402,7 @@ describe('#createProxyServer.web() using own http server', function () {
 
   it('should proxy the request and handle changeOrigin option', function (done) {
     var proxy = httpProxy.createProxyServer({
-      target: 'http://127.0.0.1:8080',
+      target: 'http://127.0.0.1:28080',
       changeOrigin: true
     });
 
@@ -416,19 +416,19 @@ describe('#createProxyServer.web() using own http server', function () {
       source.close();
       proxyServer.close();
       expect(req.method).to.eql('GET');
-      expect(req.headers.host.split(':')[1]).to.eql('8080');
+      expect(req.headers.host.split(':')[1]).to.eql('28080');
       done();
     });
 
-    proxyServer.listen('8081');
-    source.listen('8080');
+    proxyServer.listen('28081');
+    source.listen('28080');
 
-    http.request('http://127.0.0.1:8081', function() {}).end();
+    http.request('http://127.0.0.1:28081', function() {}).end();
   });
 
   it('should proxy the request with the Authorization header set', function (done) {
     var proxy = httpProxy.createProxyServer({
-      target: 'http://127.0.0.1:8080',
+      target: 'http://127.0.0.1:28080',
       auth: 'user:pass'
     });
 
@@ -447,27 +447,27 @@ describe('#createProxyServer.web() using own http server', function () {
       done();
     });
 
-    proxyServer.listen('8081');
-    source.listen('8080');
+    proxyServer.listen('28081');
+    source.listen('28080');
 
-    http.request('http://127.0.0.1:8081', function() {}).end();
+    http.request('http://127.0.0.1:28081', function() {}).end();
   });
 
   it('should proxy requests to multiple servers with different options', function (done) {
     var proxy = httpProxy.createProxyServer();
 
     // proxies to two servers depending on url, rewriting the url as well
-    // http://127.0.0.1:8080/s1/ -> http://127.0.0.1:8081/
-    // http://127.0.0.1:8080/ -> http://127.0.0.1:8082/
+    // http://127.0.0.1:28080/s1/ -> http://127.0.0.1:28081/
+    // http://127.0.0.1:28080/ -> http://127.0.0.1:28082/
     function requestHandler(req, res) {
       if (req.url.indexOf('/s1/') === 0) {
         proxy.web(req, res, {
           ignorePath: true,
-          target: 'http://127.0.0.1:8081' + req.url.substring(3)
+          target: 'http://127.0.0.1:28081' + req.url.substring(3)
         });
       } else {
         proxy.web(req, res, {
-          target: 'http://127.0.0.1:8082'
+          target: 'http://127.0.0.1:28082'
         });
       }
     }
@@ -476,7 +476,7 @@ describe('#createProxyServer.web() using own http server', function () {
 
     var source1 = http.createServer(function(req, res) {
       expect(req.method).to.eql('GET');
-      expect(req.headers.host.split(':')[1]).to.eql('8080');
+      expect(req.headers.host.split(':')[1]).to.eql('28080');
       expect(req.url).to.eql('/test1');
     });
 
@@ -485,24 +485,24 @@ describe('#createProxyServer.web() using own http server', function () {
       source2.close();
       proxyServer.close();
       expect(req.method).to.eql('GET');
-      expect(req.headers.host.split(':')[1]).to.eql('8080');
+      expect(req.headers.host.split(':')[1]).to.eql('28080');
       expect(req.url).to.eql('/test2');
       done();
     });
 
-    proxyServer.listen('8080');
-    source1.listen('8081');
-    source2.listen('8082');
+    proxyServer.listen('28080');
+    source1.listen('28081');
+    source2.listen('28082');
 
-    http.request('http://127.0.0.1:8080/s1/test1', function() {}).end();
-    http.request('http://127.0.0.1:8080/test2', function() {}).end();
+    http.request('http://127.0.0.1:28080/s1/test1', function() {}).end();
+    http.request('http://127.0.0.1:28080/test2', function() {}).end();
   });
 });
 
 describe('#followRedirects', function () {
   it('should proxy the request follow redirects', function (done) {
     var proxy = httpProxy.createProxyServer({
-      target: 'http://127.0.0.1:8080',
+      target: 'http://127.0.0.1:28080',
       followRedirects: true
     });
 
@@ -516,17 +516,17 @@ describe('#followRedirects', function () {
 
       if (url.parse(req.url).pathname === '/redirect') {
         res.writeHead(200, { 'Content-Type': 'text/plain' });
-        res.end('ok');
+        return res.end('ok');
       }
 
       res.writeHead(301, { 'Location': '/redirect' });
       res.end();
     });
 
-    proxyServer.listen('8081');
-    source.listen('8080');
+    proxyServer.listen('28081');
+    source.listen('28080');
 
-    http.request('http://127.0.0.1:8081', function(res) {
+    http.request('http://127.0.0.1:28081', function(res) {
       source.close();
       proxyServer.close();
       expect(res.statusCode).to.eql(200);

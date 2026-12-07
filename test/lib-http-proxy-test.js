@@ -1,4 +1,4 @@
-var httpProxy = require('../lib/http-proxy'),
+var httpProxy = require('..'),
     expect    = require('expect.js'),
     http      = require('http'),
     net       = require('net'),
@@ -11,7 +11,7 @@ var httpProxy = require('../lib/http-proxy'),
 // Expose a port number generator.
 // thanks to @3rd-Eden
 //
-var initialPort = 1024, gen = {};
+var initialPort = 29124, gen = {};
 Object.defineProperty(gen, 'port', {
   get: function get() {
     return initialPort++;
@@ -439,15 +439,18 @@ describe('lib/http-proxy.js', function() {
 
         client.on('outgoing', function (data) {
           expect(data).to.be('Hello over websockets');
-          proxyServer.close();
-          server.close();
-          done();
+          client.disconnect();
         });
       }
       server.listen(ports.source);
       server.on('listening', startSocketIo);
 
       destiny.sockets.on('connection', function (socket) {
+        socket.once('disconnect', function () {
+          proxyServer.close();
+          destiny.close();
+          done();
+        });
         socket.on('incoming', function (msg) {
           expect(msg).to.be('hello there');
           socket.emit('outgoing', 'Hello over websockets');
@@ -467,7 +470,7 @@ describe('lib/http-proxy.js', function() {
       var destiny = io.listen(server);
 
       function startSocketIo() {
-        var client = ioClient.connect('ws://127.0.0.1:' + ports.proxy, {rejectUnauthorized: null});
+        var client = ioClient.connect('ws://127.0.0.1:' + ports.proxy, {transports: ['websocket']});
         client.on('connect', function () {
           client.disconnect();
         });

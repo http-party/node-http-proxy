@@ -1,4 +1,4 @@
-var httpProxy = require('../lib/http-proxy/passes/web-outgoing'),
+var httpProxy = require('../dist/passes/web-outgoing'),
     expect = require('expect.js');
 
 describe('lib/http-proxy/passes/web-outgoing.js', function () {

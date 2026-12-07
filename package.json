@@ -1,41 +1,66 @@
 {
   "name": "http-proxy",
   "version": "1.18.1",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/http-party/node-http-proxy.git"
-  },
   "description": "HTTP proxying for the masses",
+  "license": "MIT",
   "author": "Charlie Robbins <charlie.robbins@gmail.com>",
   "maintainers": [
     "jcrugzz <jcrugzz@gmail.com>"
   ],
-  "main": "index.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/http-party/node-http-proxy.git"
+  },
+  "files": [
+    "dist",
+    "index.js",
+    "lib/http-proxy.js"
+  ],
+  "type": "module",
+  "main": "./dist/http-proxy.js",
+  "types": "./dist/http-proxy.d.ts",
+  "scripts": {
+    "mocha": "mocha --exit \"test/*-test.{js,cjs}\"",
+    "test": "c8 --include=\"dist/**/*.js\" --reporter=text --reporter=lcov npm run mocha",
+    "version": "auto-changelog -p && git add CHANGELOG.md",
+    "build": "tsdown && tsc --emitDeclarationOnly",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings src benchmark/*.mjs tsdown.config.ts test/undici-test.cjs",
+    "fmt": "oxfmt --write",
+    "fmt:check": "oxfmt --check",
+    "pretest": "npm run build",
+    "prebenchmark": "npm run build",
+    "benchmark": "node benchmark/run.mjs",
+    "prepack": "npm run build"
+  },
   "dependencies": {
-    "eventemitter3": "^4.0.0",
-    "requires-port": "^1.0.0",
-    "follow-redirects": "^1.0.0"
+    "eventemitter3": "^5.0.1",
+    "follow-redirects": "^1.0.0",
+    "undici": "^7.30.5"
   },
   "devDependencies": {
+    "@fastify/http-proxy": "^11.7.2",
+    "@types/follow-redirects": "^1",
+    "@types/node": "^24",
     "async": "^3.0.0",
     "auto-changelog": "^1.15.0",
+    "autocannon": "^9",
+    "c8": "^12.0.0",
     "concat-stream": "^2.0.0",
     "expect.js": "~0.3.1",
-    "mocha": "^3.5.3",
-    "nyc": "^14.0.0",
-    "semver": "^5.0.3",
+    "express": "^5",
+    "fastify": "^5",
+    "mocha": "^11",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
     "socket.io": "^2.1.0",
     "socket.io-client": "^2.1.0",
     "sse": "0.0.8",
+    "tsdown": "^0.23.8",
+    "typescript": "^7.0.2",
     "ws": "^3.0.0"
   },
-  "scripts": {
-    "mocha": "mocha test/*-test.js",
-    "test": "nyc --reporter=text --reporter=lcov npm run mocha",
-    "version": "auto-changelog -p && git add CHANGELOG.md"
-  },
   "engines": {
-    "node": ">=8.0.0"
-  },
-  "license": "MIT"
+    "node": ">=24"
+  }
 }

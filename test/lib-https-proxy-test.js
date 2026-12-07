@@ -1,7 +1,6 @@
-var httpProxy = require('../lib/http-proxy'),
-    semver    = require('semver'),
+var httpProxy = require('..'),
     expect    = require('expect.js'),
-    http      = require('http')
+    http      = require('http'),
     https     = require('https'),
     path      = require('path'),
     fs        = require('fs');
@@ -10,7 +9,7 @@ var httpProxy = require('../lib/http-proxy'),
 // Expose a port number generator.
 // thanks to @3rd-Eden
 //
-var initialPort = 1024, gen = {};
+var initialPort = 29224, gen = {};
 Object.defineProperty(gen, 'port', {
   get: function get() {
     return initialPort++;
@@ -167,11 +166,7 @@ describe('lib/http-proxy.js', function() {
 
         proxy.on('error', function (err, req, res) {
           expect(err).to.be.an(Error);
-          if (semver.gt(process.versions.node, '0.12.0')) {
-            expect(err.toString()).to.be('Error: unable to verify the first certificate')
-          } else {
-            expect(err.toString()).to.be('Error: DEPTH_ZERO_SELF_SIGNED_CERT')
-          }
+          expect(err.code).to.be('UNABLE_TO_VERIFY_LEAF_SIGNATURE');
           done();
         })
 

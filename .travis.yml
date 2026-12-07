@@ -1,12 +1,7 @@
-sudo: false
 language: node_js
 node_js:
-  - "8"
-  - "10"
-  - "12"
+  - '24'
 script:
+  - npm run fmt:check
+  - npm run lint
   - npm test
-after_success:
-  - bash <(curl -s https://codecov.io/bash)
-matrix:
-  fast_finish: true

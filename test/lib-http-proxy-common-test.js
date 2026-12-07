@@ -1,4 +1,4 @@
-var common = require('../lib/http-proxy/common'),
+var common = require('../dist/common'),
     url = require('url'),
     expect = require('expect.js');
 

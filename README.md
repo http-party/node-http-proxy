@@ -32,7 +32,8 @@ proxies and load balancers.
 
 ### Installation
 
-`npm install http-proxy --save`
+Install with `npm install http-proxy` on Node.js 24 or later. The package ships ESM and TypeScript declarations. Node.js 24 also supports the existing `require('http-proxy')` constructor and factory methods.
+
 
 **[Back to top](#table-of-contents)**
 
@@ -45,12 +46,12 @@ Click [here](UPGRADING.md)
 ### Core Concept
 
 A new proxy is created by calling `createProxyServer` and passing
-an `options` object as argument ([valid properties are available here](lib/http-proxy.js#L26-L42))
+an `options` object as argument (see [Options](#options)).
 
 ```javascript
-var httpProxy = require('http-proxy');
+import { createProxyServer } from 'http-proxy';
 
-var proxy = httpProxy.createProxyServer(options); // See (†)
+const proxy = createProxyServer(options); // See (†)
 ```
 †Unless listen(..) is invoked on the object, this does not create a webserver. See below.
 
@@ -83,7 +84,7 @@ or using the callback API
 proxy.web(req, res, { target: 'http://mytarget.com:8080' }, function(e) { ... });
 ```
 
-When a request is proxied it follows two different pipelines ([available here](lib/http-proxy/passes))
+When a request is proxied it follows two different pipelines ([available here](src/passes))
 which apply transformations to both the `req` and `res` object.
 The first pipeline (incoming) is responsible for the creation and manipulation of the stream that connects your client to the target.
 The second pipeline (outgoing) is responsible for the creation and manipulation of the stream that, from your target, returns data
@@ -331,6 +332,9 @@ proxyServer.listen(8015);
 
 `httpProxy.createProxyServer` supports the following options:
 
+HTTP requests use an undici Agent with a keep-alive pool per upstream origin, up to 128 connections per origin and a pipeline depth of one. Bodies stream in both directions. WebSocket upgrades, native request/response event listeners (`proxyReq`, `proxyRes`, `end`), `selfHandleResponse`, `forward`, `followRedirects`, `Expect`, `toProxy`, `proxyTimeout`, and custom socket/TLS options use the Node HTTP transport. The proxy selects the transport for each request after the `start` event.
+
+*  **undici** accepts an undici Dispatcher such as a Pool or Agent. Set it to `false` to select the native transport. Callers own dispatchers they supply.
 *  **target**: url string to be parsed with the url module
 *  **forward**: url string to be parsed with the url module
 *  **agent**: object to be passed to http(s).request (see Node's [https agent](http://nodejs.org/api/https.html#https_class_https_agent) and [http agent](http://nodejs.org/api/http.html#http_class_http_agent) objects)
@@ -469,7 +473,7 @@ proxy.on('close', function (res, socket, head) {
 ### Shutdown
 
 * When testing or running server within another program it may be necessary to close the proxy.
-* This will stop the proxy from accepting new connections.
+* `proxy.close(callback)` stops the built-in listener and closes the proxy's undici pool after in-flight requests finish. With Express or another external server, close its listener and call `proxy.close(callback)` to release the pool.
 
 ```js
 var proxy = new httpProxy.createProxyServer({
@@ -523,8 +527,13 @@ A proxy table API is available through this add-on [module](https://github.com/d
 #### Test
 
 ```
+$ npm ci
 $ npm test
+$ npm run lint
+$ npm run fmt:check
 ```
+
+The [HTTP benchmark](benchmark/README.md) compares Express 5 + node-http-proxy with Fastify + @fastify/http-proxy.
 
 #### Logo
 
