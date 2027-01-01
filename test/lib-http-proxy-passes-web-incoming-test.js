@@ -26,16 +26,16 @@ describe('lib/http-proxy/passes/web.js', function() {
       expect(stubRequest.headers['content-length']).to.eql('0');
     });
 
-    it('should remove `transfer-encoding` from empty DELETE requests', function() {
+    it('should preserve `transfer-encoding` for DELETE requests', function() {
       var stubRequest = {
         method: 'DELETE',
         headers: {
           'transfer-encoding': 'chunked'
         }
       };
-      webPasses.deleteLength(stubRequest, {}, {});
-      expect(stubRequest.headers['content-length']).to.eql('0');
-      expect(stubRequest.headers).to.not.have.key('transfer-encoding');
+      webPasses.deleteLength(stubRequest, {}, {});
+      expect(stubRequest.headers).to.not.have.key('content-length');
+      expect(stubRequest.headers['transfer-encoding']).to.eql('chunked');
     });
   });
 
@@ -73,6 +73,72 @@ describe('lib/http-proxy/passes/web.js', function() {
 });
 
 describe('#createProxyServer.web() using own http server', function () {
+  it('should not interpret a DELETE request body as another request', function (done) {
+    this.timeout(5000);
+    var net = require('net');
+    var seen = [];
+    var source = http.createServer(function (req, res) {
+      seen.push(req.method + ' ' + req.url);
+      req.resume();
+      req.on('end', function () {
+        res.end('ok');
+      });
+    });
+    var proxyServer;
+    var agent;
+    var client;
+    var finished = false;
+
+    function finish(err) {
+      if (finished) return;
+      finished = true;
+      if (client) client.destroy();
+      if (agent) agent.destroy();
+      if (proxyServer) proxyServer.close();
+      source.close(function () {
+        done(err);
+      });
+    }
+
+    source.listen(0, '127.0.0.1', function () {
+      agent = new http.Agent({ keepAlive: true });
+      var proxy = httpProxy.createProxyServer({
+        target: 'http://127.0.0.1:' + source.address().port,
+        agent: agent
+      });
+      proxyServer = http.createServer(function (req, res) {
+        proxy.web(req, res);
+      });
+      proxyServer.listen(0, '127.0.0.1', function () {
+        client = net.createConnection({
+          port: proxyServer.address().port,
+          host: '127.0.0.1'
+        });
+        client.on('error', finish);
+        client.on('connect', function () {
+          var smuggled = 'GET /admin/secret HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n';
+          client.write(
+            'DELETE /api HTTP/1.1\r\n' +
+            'Host: localhost\r\n' +
+            'Transfer-Encoding: chunked\r\n' +
+            '\r\n' +
+            smuggled.length.toString(16) + '\r\n' +
+            smuggled +
+            '\r\n0\r\n\r\n'
+          );
+          setTimeout(function () {
+            try {
+              expect(seen).to.eql(['DELETE /api']);
+              finish();
+            } catch (err) {
+              finish(err);
+            }
+          }, 500);
+        });
+      });
+    });
+  });
+
   it('should proxy the request using the web proxy handler', function (done) {
     var proxy = httpProxy.createProxyServer({
       target: 'http://127.0.0.1:8080'
